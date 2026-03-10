@@ -1,0 +1,138 @@
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap');
+
+html, body, #root, .app-root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden; /* Empêche tout scroll */
+  user-select: none; /* Empêche la sélection de texte accidentelle quand on joue */
+}
+
+/* --- LE FOND --- */
+/* Un bleu profond style "Mario 64 File Select" */
+body {
+  background: radial-gradient(circle at center, #2c3e80 0%, #050714 100%);
+  color: white;
+  font-family: 'Fredoka', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+canvas {
+  display: block;
+  outline: none;
+}
+
+/* --- L'INTERFACE (HUD) --- */
+.overlay {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  z-index: 10;
+  
+  /* Effet carte en verre */
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: 20px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  
+  max-width: 300px;
+  transition: opacity 0.3s ease;
+}
+
+/* Le Titre style "Power Star" */
+.overlay h1 {
+  margin: 0 0 12px 0;
+  font-size: 22px;
+  font-weight: 600;
+  color: #ffce00; /* Jaune Mario */
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  text-shadow: 2px 2px 0px #b84a00; /* Ombre rétro */
+  line-height: 1.2;
+}
+
+/* --- LES CONTRÔLES --- */
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Style des boutons */
+.controls button {
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: white;
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+}
+
+.controls button:hover {
+  background: rgba(255, 255, 255, 0.3);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+
+.controls button:active {
+  transform: translateY(0);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Bouton spécifique pour le Switch (un peu plus coloré) */
+.controls button:last-child {
+  background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.05) 100%);
+  border-color: rgba(255,255,255,0.4);
+}
+
+/* --- TEXTE D'AIDE --- */
+.hint {
+  margin-top: 15px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.6);
+  font-style: italic;
+  line-height: 1.4;
+  border-top: 1px solid rgba(255,255,255,0.1);
+  padding-top: 10px;
+}
+
+.hint code {
+  background: rgba(0,0,0,0.3);
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-family: monospace;
+}
+
+/* --- LE BOUTON JOUER (Écran titre) --- */
+/* Pour cibler le bouton rouge qu'on a mis en inline style dans App.tsx, 
+   on peut ajouter ceci pour le rendre encore plus beau si tu veux nettoyer le inline plus tard */
+.start-screen button {
+  animation: pulse 2s infinite;
+  text-shadow: 0 2px 0 #9e000c;
+  box-shadow: 0 10px 20px rgba(0,0,0,0.5), 0 6px 6px rgba(0,0,0,0.2) !important;
+  transition: transform 0.1s !important;
+}
+
+.start-screen button:hover {
+  transform: scale(1.05) !important;
+}
+
+.start-screen button:active {
+  transform: scale(0.95) !important;
+}
+
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 rgba(230, 0, 18, 0.4); }
+  70% { box-shadow: 0 0 0 20px rgba(230, 0, 18, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(230, 0, 18, 0); }
+}
