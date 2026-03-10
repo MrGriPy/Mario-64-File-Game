@@ -3,12 +3,10 @@
 html, body, #root, .app-root {
   height: 100%;
   margin: 0;
-  overflow: hidden; /* Empêche tout scroll */
-  user-select: none; /* Empêche la sélection de texte accidentelle quand on joue */
+  overflow: hidden;
+  user-select: none;
 }
 
-/* --- LE FOND --- */
-/* Un bleu profond style "Mario 64 File Select" */
 body {
   background: radial-gradient(circle at center, #2c3e80 0%, #050714 100%);
   color: white;
@@ -21,14 +19,11 @@ canvas {
   outline: none;
 }
 
-/* --- L'INTERFACE (HUD) --- */
 .overlay {
   position: absolute;
   top: 24px;
   left: 24px;
   z-index: 10;
-  
-  /* Effet carte en verre */
   background: rgba(0, 0, 0, 0.4);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -41,26 +36,23 @@ canvas {
   transition: opacity 0.3s ease;
 }
 
-/* Le Titre style "Power Star" */
 .overlay h1 {
   margin: 0 0 12px 0;
   font-size: 22px;
   font-weight: 600;
-  color: #ffce00; /* Jaune Mario */
+  color: #ffce00;
   text-transform: uppercase;
   letter-spacing: 1px;
-  text-shadow: 2px 2px 0px #b84a00; /* Ombre rétro */
+  text-shadow: 2px 2px 0px #b84a00;
   line-height: 1.2;
 }
 
-/* --- LES CONTRÔLES --- */
 .controls {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-/* Style des boutons */
 .controls button {
   background: rgba(255, 255, 255, 0.15);
   border: 1px solid rgba(255, 255, 255, 0.2);
@@ -89,13 +81,11 @@ canvas {
   background: rgba(255, 255, 255, 0.1);
 }
 
-/* Bouton spécifique pour le Switch (un peu plus coloré) */
 .controls button:last-child {
   background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.05) 100%);
   border-color: rgba(255,255,255,0.4);
 }
 
-/* --- TEXTE D'AIDE --- */
 .hint {
   margin-top: 15px;
   font-size: 13px;
@@ -113,9 +103,6 @@ canvas {
   font-family: monospace;
 }
 
-/* --- LE BOUTON JOUER (Écran titre) --- */
-/* Pour cibler le bouton rouge qu'on a mis en inline style dans App.tsx, 
-   on peut ajouter ceci pour le rendre encore plus beau si tu veux nettoyer le inline plus tard */
 .start-screen button {
   animation: pulse 2s infinite;
   text-shadow: 0 2px 0 #9e000c;
