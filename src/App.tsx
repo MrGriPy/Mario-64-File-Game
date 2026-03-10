@@ -49,13 +49,13 @@ export default function App() {
       {/* INTERFACE DE JEU */}
       {gameStarted && (
         <div className="overlay">
-          <h1>Mario 64 Elastic Head</h1>
+          <h1>Mario 64 - File Game</h1>
           <div className="controls">
             <button onClick={() => setIsMuted((v) => !v)}>{isMuted ? 'Unmute' : 'Mute'}</button>
             <button onClick={() => setCurrentCharacter((c) => (c === 'mario' ? 'luigi' : 'mario'))} style={{marginLeft:8}}>
               {currentCharacter === 'mario' ? 'Mario' : 'Luigi'}
             </button>
-            <p className="hint">Clic Droit maintenu pour étirer le visage.<br />Barre Espace pressée pour réinitialiser.</p>
+            <p className="hint">Clic Gauche maintenu pour pivoter la tête.<br />Clic Droit maintenu pour étirer le visage.<br />Barre Espace pressée pour réinitialiser.</p>
           </div>
         </div>
       )}
