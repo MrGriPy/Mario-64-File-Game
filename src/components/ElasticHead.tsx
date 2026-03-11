@@ -11,6 +11,9 @@ type Props = {
   gameStarted?: boolean
 }
 
+/*
+ L'intention de placer l'objet Audio en dehors du composant React est d'éviter que la musique de fond ne soit coupée et redémarrée à chaque changement de personnage. Comme le changement de personnage entraîne un démontage/remontage du composant (changement de "key"), cette variable globale permet de maintenir la continuité de la musique.
+ */
 const bgm = new Audio('/sounds/file-select.mp3')
 bgm.loop = true
 bgm.volume = 0.35
@@ -33,11 +36,14 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
   const lastMousePos = useRef(new THREE.Vector3())
   const { camera } = useThree()
 
+  /*
+   Mon intention a été d'apporter une importance particulière au sound design. On stocke tous les effets sonores dans une référence (useRef) pour éviter qu'ils ne soient rechargés à chaque rendu. Les paramètres liés au volume et à la lecture sont configurés ici. La musique de fond est une boucle qui se joue en continu, le stretching a un son qui s'adapte à la vitesse du mouvement, le son de reset est joué lorsque l'utilisateur appuie sur la touche "Espace", les sons "mario_hello" et "luigi_time" sont joués lorsqu'ils apparaissent à l'écran, et les échantillons de voix sont utilisés aléatoirement lors des interactions.
+   */
   const audio = useRef<{
     grab?: HTMLAudioElement[]
     boing?: HTMLAudioElement
     stretch?: HTMLAudioElement
-    resetSound?: HTMLAudioElement // TON NOUVEAU SON
+    resetSound?: HTMLAudioElement
     marioHello?: HTMLAudioElement
     luigiHello?: HTMLAudioElement
     marioSamples?: HTMLAudioElement[]
@@ -95,6 +101,9 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
     }
   }, [gameStarted, isMuted])
 
+  /*
+   L'objectif de ce bloc est de déclencher le retour du visage. Lorsqu'on appuie sur Espace, un son de réinitialisation est joué, et l'état "isResetting" est activé pendant 1.5 seconde. Cela va signaler à la boucle physique (useFrame) d'appliquer une tension extrême pour faire revenir les points à leurs états initiaux.
+   */
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Space') {
@@ -138,13 +147,23 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
     return () => clearTimeout(timer)
   }, [gameStarted, character]) 
 
-  useEffect(() => {
+  /*
+   Ce bloc nettoie l'interaction. Il "lâche" les points attrapés, réinitialise le curseur de la souris à la normale, et stoppe le son de l'étirement caoutchouteux pour que le silence corresponde à l'arrêt du mouvement.
+   */
+    useEffect(() => {
+    const handleGlobalDown = (e: PointerEvent) => {
+      if (e.button === 0 || e.button === 2) {
+        document.body.style.cursor = "url('/img/hand-cursor-closed.png') 16 16, grabbing";
+      }
+    }
+
     const handleGlobalUp = () => {
+        document.body.style.cursor = "url('/img/hand-cursor-open.png') 16 16, auto";
+        
         if (grabIndex !== null) {
             setGrabIndex(null)
             targetWorldPos.current = null
             initialGrabLocalPos.current = null
-            document.body.style.cursor = 'auto'
             
             if (audio.current.stretch) {
                 audio.current.stretch.pause()
@@ -152,8 +171,14 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
             }
         }
     }
+
+    window.addEventListener('pointerdown', handleGlobalDown)
     window.addEventListener('pointerup', handleGlobalUp)
-    return () => window.removeEventListener('pointerup', handleGlobalUp)
+    
+    return () => {
+        window.removeEventListener('pointerdown', handleGlobalDown)
+        window.removeEventListener('pointerup', handleGlobalUp)
+    }
   }, [grabIndex])
 
   useEffect(() => {
@@ -220,6 +245,9 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
     return () => { cancelled = true }
   }, [modelPath, character])
 
+  /*
+   Pour permettre la déformation du maillage (mesh), on doit convertir la géométrie en "non-indexée". L'intention est de détacher les sommets (vertices) les uns des autres pour que lorsqu'on tire sur un point, il ne déchire pas les textures. On crée également les tableaux (positions, velocities, offsets) nécessaires à la physique de chaque point. Le but est de pouvoir étirer un ensemble de vertices en cliquant sur une zone du modèle.
+   */
   const prepared = useMemo(() => {
     if (!loadedGroup) return null
     let srcMesh: THREE.Mesh | undefined
@@ -242,7 +270,21 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
     return { geom, original, positions, velocities, count, material: srcMesh.material }
   }, [loadedGroup])
 
+/*
+   Cette boucle est le "cœur" du composant. Elle est exécutée à chaque frame par React Three Fiber. Son rôle est de calculer en temps réel la physique des déformations et l'audio dynamique. La complexité et la longueur de ce bloc s'expliquent par le fait que nous manipulons un BufferGeometry brut dont chaque sommet doit être calculé individuellement sur les 3 axes (X, Y, Z). On utilise un "safeDelta" plafonné à 0.1. L'objectif est d'éviter que la physique ne "casse" ou n'explose si le navigateur lag ou si l'utilisateur change d'onglet (ce qui produirait un delta énorme au retour). Avant de gérer la déformation, on gère l'apparition du modèle global (scale et rotation). On utilise un "lerp" (Linear Interpolation) pour faire grandir la tête fluidement de 0 à 2, et la faire pivoter face caméra à chaque démarrage ou changement de personnage (ce qui permet une animation d'apparition sympathique).
 
+   L'intention est de créer une immersion tactile. Si on tire sur le visage, on calcule la distance parcourue par la souris depuis la frame précédente. Concernant le son de l'étirement, plus on bouge vite, plus le volume monte et plus le "playbackRate" (l'accentuation du son) augmente. Si on s'arrête, le son s'estompe rapidement via un lerp.
+
+   Le bloc définit les règles du jeu :
+   En temps normal, le stiffness (ressort) est à 0. Les points bougent mais ne reviennent pas.
+   Lorsque l'on reset (Barre Espace), le stiffness explose à 250.0 (tension extrême) et le damping (friction) diminue pour autoriser les rebonds (effet bouncy). On empêche la zone d'attraction (grabLocal) de s'éloigner à plus de 1.5 unité de son point d'origine. Sans ça, tirer la souris à l'autre bout de l'écran étirerait le visage de façon incontrôlable.
+
+   Pour chaque sommet du maillage, on applique les lois de Newton :
+   - Force de Rappel (Stiffness) : Pousse le point vers sa position d'origine (active uniquement au reset).
+   - Force de la Souris : Si le point fait partie de la sélection (selectionMask), il est attiré vers la souris.
+   
+   On limite la vitesse (Clamp) car les points pourraient accumuler une vitesse infinie. On bride leur vitesse max à 3.0 avec la variable MAX_VELOCITY. On ajoute une écurité finale. Même avec beaucoup de vitesse, si un point dépasse une distance de 1.5 de son point d'origine, on le bloque mathématiquement et on tue sa vitesse. Si au moins un point a bougé (moved = true), on signale à Three.js de recalculer les normales et de renvoyer le nouveau maillage à la carte graphique (needsUpdate).
+   */
   useFrame((state, delta) => {
     const safeDelta = Math.min(delta, 0.1)
 
@@ -282,8 +324,8 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
     const { positions, original, velocities, count } = prepared
     const isReset = isResetting.current;
     
-    const stiffness = isReset ? 300.0 : 0 
-    const damping = isReset ? 0.65 : 0.9 
+    const stiffness = isReset ? 250.0 : 0 
+    const damping = isReset ? 0.85 : 0.9 
 
     let grabLocal: THREE.Vector3 | null = null
     if (targetWorldPos.current && meshRef.current && initialGrabLocalPos.current) {
@@ -354,6 +396,13 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
     }
   })
 
+  /*
+   L'intention globale de cette fonction est de "saisir" une portion du visage de façon intelligente et réaliste, en préparant les données dont la boucle physique (useFrame) aura besoin. On vérifie d'abord que l'action est bien un clic droit (e.button === 2). Ensuite, on crée un "dragPlane" : il s'agit d'une surface mathématique virtuelle et invisible, générée exactement au point d'impact et orientée face à la caméra. C'est sur ce mur invisible que les mouvements 2D de la souris seront traduits en coordonnées 3D.
+
+   On convertit le point d'impact en coordonnées locales du modèle. Ensuite, on parcourt l'intégralité des positions originales (origin) du maillage. On calcule la distance (au carré, pour économiser les calculs de racines carrées) entre le clic et chaque sommet. Si un sommet se trouve dans un rayon donné (ici 2.0), il devient un "candidat" potentiel. Si on tirait sur tous les candidats, on risquerait d'embarquer la moitié de la tête (voire l'arrière du crâne).
+   
+   On trie donc la liste des candidats par distance (du plus proche au plus éloigné) et on limite la sélection absolue aux 150 sommets les plus proches (MAX_AFFECTED_VERTICES). Seuls ces points sont inscrits dans le "selectionMask" avec la valeur 1. Si l'on attirait bêtement les 150 points vers la coordonnée exacte de la souris, ils fusionneraient tous en un seul pixel (effet "boule de papier"). Pour éviter cela, on sauvegarde la distance exacte (l'offset X, Y, Z) entre chaque point et le curseur au moment T0 du clic. La physique utilisera cet offset pour tirer l'ensemble des points, déplaçant ainsi un bloc de chair qui respecte sa topologie d'origine.
+   */
   const onPointerDown = (e: any) => {
     if (e.button !== 2) return; 
     e.stopPropagation()
@@ -414,7 +463,6 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
         a.currentTime = 0; a.play().catch(()=>{})
       }
     }
-    document.body.style.cursor = 'grabbing'
   }
 
   if (!prepared) return null

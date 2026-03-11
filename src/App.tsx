@@ -3,6 +3,9 @@ import { Canvas } from '@react-three/fiber'
 import Scene from './components/Scene'
 
 export default function App() {
+  /*
+   L'intention ici est de centraliser l'état du jeu au plus haut niveau pour que l'interface HTML et la scène 3D soient synchronisées. On gère le statut du son (isMuted), le personnage actuellement affiché (currentCharacter) et si l'utilisateur a passé l'écran d'accueil (gameStarted).
+   */
   const [isMuted, setIsMuted] = useState(false)
   const [currentCharacter, setCurrentCharacter] = useState<'mario' | 'luigi'>('mario')
   const [gameStarted, setGameStarted] = useState(false)
@@ -10,6 +13,9 @@ export default function App() {
 
   return (
     <div className="app-root">
+      {/*
+       Le Canvas est le conteneur principal de React Three Fiber. L'attribut onContextMenu empêche l'apparition du menu contextuel du navigateur lorsqu'on fait un clic droit, permettant d'utiliser le clic droit exclusivement pour étirer le visage.
+       */}
       <Canvas camera={{ position: [0, 0, 20], fov: 50 }} onContextMenu={(e) => e.preventDefault()}>
           <Suspense fallback={null}>
             <Scene
@@ -21,6 +27,9 @@ export default function App() {
           </Suspense>
       </Canvas>
 
+      {/*
+       Cet écran permet présenter de le jeu et, surtout, de forcer une interaction utilisateur (le clic sur le bouton "JOUER"). Les navigateurs modernes bloquent l'audio automatique. Ce clic donne l'autorisation au navigateur de jouer la musique et les effets sonores sur l'écran de jeu suivant.
+       */}
       {!gameStarted && (
         <div className="start-screen" style={{
           position: 'absolute', top: 0, left: 0, width: '100%', height: '100%',
@@ -56,6 +65,9 @@ export default function App() {
         </div>
       )}
 
+      {/*
+       Cette section s'affiche une fois le jeu lancé. Elle contient les instructions et les contrôles permettant de changer de personnage ou de couper le son.
+       */}
       {gameStarted && (
         <div className="overlay">
           
@@ -68,6 +80,9 @@ export default function App() {
               Barre Espace pressée pour réinitialiser.
             </p>
 
+            {/*
+             L'intention ici est de rendre le personnage actif visuellement évident. Le bouton du personnage sélectionné prend sa couleur emblématique (rouge ou vert) avec une bordure blanche, tandis que l'autre devient gris, simulant un état inactif.
+             */}
             <div style={{ display: 'flex', gap: '10px' }}>
               <button 
                 onClick={() => setCurrentCharacter('mario')} 

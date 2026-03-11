@@ -12,6 +12,7 @@ body {
   color: white;
   font-family: 'Fredoka', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
   -webkit-font-smoothing: antialiased;
+  cursor: url('/img/hand-cursor-open.png') 16 16, auto;
 }
 
 canvas {
