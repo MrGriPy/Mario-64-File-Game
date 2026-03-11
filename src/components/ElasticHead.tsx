@@ -11,7 +11,6 @@ type Props = {
   gameStarted?: boolean
 }
 
-// --- MUSIQUE GLOBALE ---
 const bgm = new Audio('/sounds/file-select.mp3')
 bgm.loop = true
 bgm.volume = 0.35
@@ -38,13 +37,13 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
     grab?: HTMLAudioElement[]
     boing?: HTMLAudioElement
     stretch?: HTMLAudioElement
+    resetSound?: HTMLAudioElement // TON NOUVEAU SON
     marioHello?: HTMLAudioElement
     luigiHello?: HTMLAudioElement
     marioSamples?: HTMLAudioElement[]
     luigiSamples?: HTMLAudioElement[]
   }>({})
 
-  // --- 1. SETUP AUDIO ---
   useEffect(() => {
     audio.current.grab = [new Audio('/sounds/grab_1.mp3'), new Audio('/sounds/grab_2.mp3')]
     audio.current.grab.forEach(a => a.volume = 0.5)
@@ -52,7 +51,9 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
     audio.current.boing = new Audio('/sounds/boing.mp3')
     audio.current.boing.volume = 0.9
 
-    // STRETCH : Loop activé
+    audio.current.resetSound = new Audio('/sounds/reset.wav')
+    audio.current.resetSound.volume = 0.8
+
     audio.current.stretch = new Audio('/sounds/stretch.mp3')
     audio.current.stretch.loop = true 
     audio.current.stretch.volume = 0.0
@@ -82,10 +83,10 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
         audio.current.marioHello?.pause()
         audio.current.luigiHello?.pause()
         audio.current.stretch?.pause()
+        audio.current.resetSound?.pause()
     }
   }, [])
 
-  // --- 2. GESTION MUSIQUE ---
   useEffect(() => {
     if (gameStarted && !isMuted) {
         bgm.play().catch(() => {})
@@ -94,13 +95,17 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
     }
   }, [gameStarted, isMuted])
 
-  // --- 3. RESET (ESPACE) ---
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Space') {
         e.preventDefault()
+        
+        if (!isMuted && audio.current.resetSound) {
+            audio.current.resetSound.currentTime = 0;
+            audio.current.resetSound.play().catch(() => {});
+        }
+
         isResetting.current = true
-        if (!isMuted) audio.current.boing?.play().catch(() => {})
         
         if (resetTimeout.current) clearTimeout(resetTimeout.current)
         resetTimeout.current = setTimeout(() => {
@@ -112,7 +117,6 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isMuted])
 
-  // --- 4. HELLO ---
   useEffect(() => {
     if (!gameStarted) return;
     
@@ -134,7 +138,6 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
     return () => clearTimeout(timer)
   }, [gameStarted, character]) 
 
-  // --- GLOBAL POINTER UP ---
   useEffect(() => {
     const handleGlobalUp = () => {
         if (grabIndex !== null) {
@@ -143,7 +146,6 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
             initialGrabLocalPos.current = null
             document.body.style.cursor = 'auto'
             
-            // Arrêt net du son stretch quand on lâche
             if (audio.current.stretch) {
                 audio.current.stretch.pause()
                 audio.current.stretch.currentTime = 0
@@ -154,7 +156,6 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
     return () => window.removeEventListener('pointerup', handleGlobalUp)
   }, [grabIndex])
 
-  // --- CHARGEMENT ---
   useEffect(() => {
     let cancelled = false
     const lastSlash = modelPath.lastIndexOf('/')
@@ -242,7 +243,6 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
   }, [loadedGroup])
 
 
-  // --- BOUCLE D'ANIMATION ---
   useFrame((state, delta) => {
     const safeDelta = Math.min(delta, 0.1)
 
@@ -263,28 +263,17 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
         state.raycaster.ray.intersectPlane(dragPlane.current, intersection)
         targetWorldPos.current = intersection
         
-        // --- SON STRETCH ADAPTATIF ---
         if (!isMuted && audio.current.stretch && targetWorldPos.current) {
             const dist = targetWorldPos.current.distanceTo(lastMousePos.current)
             const speed = dist / safeDelta
             
-            // Seuil de vitesse (0.5). Si on bouge plus vite que ça, le son joue.
             if (speed > 0.5) {
                 if (audio.current.stretch.paused) audio.current.stretch.play().catch(()=>{})
-                
-                // Volume proportionnel (max 0.6)
                 audio.current.stretch.volume = Math.min(speed * 0.05, 0.6)
-                
-                // Pitch varie selon vitesse
                 audio.current.stretch.playbackRate = Math.max(0.8, Math.min(speed * 0.1, 2.0))
             } else {
-                // Arrêt rapide si on arrête de bouger la souris (lerp 0.3)
-                // C'est ici que ça change tout : le son meurt vite si la main est fixe
                 audio.current.stretch.volume = THREE.MathUtils.lerp(audio.current.stretch.volume, 0, 0.3)
-                
-                if (audio.current.stretch.volume < 0.01) {
-                    audio.current.stretch.pause()
-                }
+                if (audio.current.stretch.volume < 0.01) audio.current.stretch.pause()
             }
             lastMousePos.current.copy(targetWorldPos.current)
         }
@@ -293,7 +282,6 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
     const { positions, original, velocities, count } = prepared
     const isReset = isResetting.current;
     
-    // Stiffness 300 pour le claquement retour
     const stiffness = isReset ? 300.0 : 0 
     const damping = isReset ? 0.65 : 0.9 
 
@@ -379,7 +367,6 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
     const localPoint = meshRef.current.worldToLocal(point.clone())
     initialGrabLocalPos.current = localPoint.clone()
     
-    // On initialise la dernière position connue de la souris
     lastMousePos.current.copy(point)
 
     const MAX_AFFECTED_VERTICES = 150; 
@@ -413,8 +400,6 @@ export default function ElasticHead({ modelPath, character = 'mario', isMuted = 
     
     if (!isMuted) {
         audio.current.grab?.[Math.floor(Math.random() * 2)].play().catch(() => {})
-        
-        // On prépare le son stretch (volume 0 pour commencer)
         if (audio.current.stretch) {
             audio.current.stretch.currentTime = 0
             audio.current.stretch.volume = 0

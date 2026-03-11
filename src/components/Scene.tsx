@@ -18,7 +18,7 @@ export default function Scene({ currentCharacter = 'mario', isMuted = false, ela
       <directionalLight position={[5, 5, 5]} intensity={1} />
       
       <ElasticHead 
-        key={currentCharacter} // <--- CETTE LIGNE EST OBLIGATOIRE
+        key={currentCharacter}
         modelPath={modelPath} 
         character={currentCharacter}
         isMuted={isMuted} 
